@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trenažér No-Limit Hold'em 2.1</title>
+<meta name="theme-color" content="#0b1411">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">♠</span><h1>Trenažér No-Limit Hold'em</h1></div>
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-view="table" id="tab-table">Stůl</button>
+    <button class="tab" data-view="drill" id="tab-drill">Drill</button>
+    <button class="tab" data-view="review" id="tab-review">Opakování</button>
+    <button class="tab" data-view="stats" id="tab-stats">Moje statistiky</button>
+    <button class="tab" data-view="rules" id="tab-rules">Pravidla</button>
+  </nav>
+  <span class="acct" id="acct">Načítám…</span>
+  <div class="topbtns">
+    <button class="btn ghost" id="btn-new">Nová hra</button>
+    <button class="btn solver-btn" id="btn-solver" aria-expanded="false">Solver</button>
+  </div>
+</header>
+
+<main>
+  <section class="view" id="v-table">
+    <div class="tablecol">
+      <div class="tablebar">
+        <span id="info-blinds"></span>
+        <span id="info-hand"></span>
+        <label class="sw"><input type="checkbox" id="opt-hintfirst"> Ukázat radu před tahem</label>
+        <label class="sw"><input type="checkbox" id="opt-hide"> Skrýt typy hráčů</label>
+      </div>
+      <div class="felt-wrap">
+        <div class="felt" id="felt">
+          <div class="center">
+            <div class="street" id="street">Preflop</div>
+            <div class="board" id="board"></div>
+            <div class="pot" id="pot">Pot 0</div>
+          </div>
+        </div>
+        <div class="seats" id="seats"></div>
+      </div>
+      <div class="actionbar" id="actionbar">
+        <div class="waiting" id="waiting">Čekej na soupeře…</div>
+        <div class="acts" id="acts" hidden>
+          <div class="row">
+            <button class="act fold" id="a-fold">Fold</button>
+            <button class="act call" id="a-call">Check</button>
+            <button class="act raise" id="a-raise">Raise</button>
+            <button class="act hint" id="a-hint" title="Ukáže doporučení (rozhodnutí se označí jako s nápovědou)">Poradit</button>
+          </div>
+          <div class="row sizer" id="sizer">
+            <div class="presets" id="presets"></div>
+            <input type="range" id="size-range" aria-label="Velikost sázky">
+            <label class="sizebox"><input type="number" id="size-num" step="0.5" inputmode="decimal" aria-label="Velikost v bb"> bb</label>
+          </div>
+          <div class="hintbox" id="hintbox" hidden></div>
+        </div>
+        <div class="strip" id="strip" hidden></div>
+        <div class="handover" id="handover" hidden>
+          <div id="result-text"></div>
+          <div class="row">
+            <button class="act call" id="a-next">Další hand</button>
+            <button class="btn ghost" id="a-rebuy" hidden>Dokoupit stack</button>
+            <button class="act call" id="a-again" hidden>Nový turnaj</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <aside class="coach" id="coach">
+      <div class="coach-head"><h2>Trenér</h2><span class="muted" id="sync-state"></span></div>
+      <div id="coach-list"><p class="muted empty">Až uděláš první tah, uvidíš tady jeho hodnocení, optimální tah a proč.</p></div>
+      <details class="log"><summary>Průběh handu</summary><ol id="hand-log"></ol></details>
+    </aside>
+  </section>
+
+  <section class="view" id="v-drill" hidden>
+    <div class="wrap" id="drill"></div>
+  </section>
+
+  <section class="view" id="v-review" hidden>
+    <div class="wrap" id="review"></div>
+  </section>
+
+  <section class="view" id="v-stats" hidden>
+    <div class="wrap" id="stats"></div>
+  </section>
+
+  <section class="view" id="v-rules" hidden>
+    <div class="wrap" id="rules"></div>
+  </section>
+</main>
+
+<div class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>Solver a kalkulačky</h2>
+    <button class="x" id="drawer-close" aria-label="Zavřít">×</button>
+  </div>
+  <div class="dtabs">
+    <button class="dtab on" data-d="eq">Equity</button>
+    <button class="dtab" data-d="odds">Pot odds a outy</button>
+    <button class="dtab" data-d="charts">Preflop charty</button>
+    <button class="dtab" data-d="spot">Aktuální spot</button>
+  </div>
+  <div class="dpanel" id="d-eq">
+    <p class="muted">Klikni na pole a vyber kartu. Soupeři mohou mít konkrétní karty, nebo rozsah (např. <code>22+, A2s+, KTo+</code>, nebo „top 20 %“).</p>
+    <div class="eqrow"><span class="lbl">Tvoje ruka</span><div class="slots" id="eq-hero"></div></div>
+    <div class="eqrow"><span class="lbl">Board</span><div class="slots" id="eq-board"></div></div>
+    <div id="eq-opps"></div>
+    <div class="row">
+      <button class="btn ghost" id="eq-addopp">+ Soupeř</button>
+      <button class="btn ghost" id="eq-fromhand">Načíst z aktuálního handu</button>
+      <button class="btn ghost" id="eq-clear">Vymazat</button>
+      <button class="btn primary" id="eq-run">Spočítat</button>
+    </div>
+    <div class="picker" id="picker" hidden></div>
+    <div id="eq-out"></div>
+  </div>
+  <div class="dpanel" id="d-odds" hidden></div>
+  <div class="dpanel" id="d-charts" hidden></div>
+  <div class="dpanel" id="d-spot" hidden></div>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<div class="modal" id="setup" hidden>
+  <form class="sheet" id="setup-form">
+    <h2>Nová hra</h2>
+    <div class="row"><button type="button" class="btn ghost" id="s-home">Moje domácí hra: 6 hráčů, 5/10, 1000 žetonů</button></div>
+    <div class="grid2">
+      <label>Formát
+        <select id="s-format"><option value="cash">Cash game (stálé blindy)</option><option value="sng">Turnaj Sit &amp; Go (rostoucí blindy, bez dokupů)</option></select>
+      </label>
+      <label id="s-lvl-wrap">Zvýšení blindů každých
+        <select id="s-lvl"><option value="6">6 handů (turbo)</option><option value="10" selected>10 handů</option><option value="15">15 handů</option></select>
+      </label>
+      <label>Počet hráčů u stolu <output id="o-n">6</output><input type="range" id="s-n" min="2" max="9" value="6"></label>
+      <label>Blindy (SB / BB)
+        <select id="s-blinds">
+          <option value="1/2">1 / 2</option><option value="5/10">5 / 10</option><option value="25/50">25 / 50</option><option value="100/200">100 / 200</option><option value="500/1000">500 / 1000</option>
+        </select>
+      </label>
+      <label>Startovní stack <output id="o-stack">100 bb</output><input type="range" id="s-stack" min="10" max="300" step="5" value="100"></label>
+      <label>Ante
+        <select id="s-ante"><option value="0">bez ante</option><option value="0.1">10 % BB</option><option value="0.125">12,5 % BB</option><option value="0.25">25 % BB</option></select>
+      </label>
+      <label>Rychlost soupeřů
+        <select id="s-speed"><option value="250">rychle</option><option value="650" selected>normálně</option><option value="1100">pomalu</option></select>
+      </label>
+      <label class="chk"><input type="checkbox" id="s-hide"> Skrýt typy hráčů (hádej je sám, trenér odhaduje z HUD)</label>
+      <label class="chk" id="s-rebuy-wrap"><input type="checkbox" id="s-rebuy" checked> Soupeři po prohraném stacku dokoupí</label>
+      <label class="chk"><input type="checkbox" id="s-4c" checked> Čtyřbarevný balíček (♦ modrá, ♣ zelená)</label>
+    </div>
+    <h3>Soupeři</h3>
+    <div class="row">
+      <button type="button" class="btn ghost" id="s-randall">Všechny náhodně</button>
+      <button type="button" class="btn ghost" id="s-mixall">Typický stůl</button>
+    </div>
+    <div id="s-seats" class="seatcfg"></div>
+    <div class="row end">
+      <button type="button" class="btn ghost" id="s-cancel">Zrušit</button>
+      <button type="submit" class="btn primary">Začít hrát</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal" id="confirm" hidden>
+  <div class="sheet small"><p id="confirm-text"></p><div class="row end"><button class="btn ghost" id="confirm-no">Zpět</button><button class="btn danger" id="confirm-yes">Ano</button></div></div>
+</div>
+
+<script src="js/vendor/supabase-2.118.0.js"></script>
+<script src="js/config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ranges.js"></script>
+<script src="js/game.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/app.js"></script>
+<script src="js/drill.js"></script>
+</body>
+</html>
