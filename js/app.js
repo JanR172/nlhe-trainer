@@ -14,7 +14,7 @@
   let localHadPrefs = false; try { localHadPrefs = !!localStorage.getItem('nlhe-trainer-settings-v1'); } catch (e) { }
   try { Object.assign(S, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) { }
   let prefTimer = null;
-  const saveS = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(S)); } catch (e) { } clearTimeout(prefTimer); prefTimer = setTimeout(() => PK.store.savePrefs(Object.assign({}, S)), 800); };
+  const saveS = () => { if (PK.guest) return; try { localStorage.setItem(SET_KEY, JSON.stringify(S)); } catch (e) { } clearTimeout(prefTimer); prefTimer = setTimeout(() => PK.store.savePrefs(Object.assign({}, S)), 800); };
 
   let game = null, timer = null, curA = null, curHand = null, hintUsed = false, decisions = [];
 
@@ -540,7 +540,7 @@
       <div class="hh-det" hidden>${(h.decisions || []).map(d => `<div class="hh-dec"><span class="badge ${d.g}">${GC[d.g] || ''}</span> <b>${esc(PK.STREET_CS[d.s] || d.s)}</b> · hrál jsi <b>${esc(d.al || d.a)}</b>, optimální <b>${esc(d.bl || d.b)}</b>${d.l ? ` (−${nf(d.l)} bb)` : ''}${d.lines ? `<ul>${d.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${d.spot && d.spot.hist ? `<details><summary>Průběh</summary><div class="muted" style="font-size:13px">${d.spot.hist.map(esc).join('<br>')}</div></details>` : ''}</div>`).join('') || '<p class="muted">V tomto handu jsi nerozhodoval (např. walk na BB).</p>'}</div>`).join('')}</div>`;
   }
   function dataTools() {
-    return `<div class="card2"><h3>Tvoje data</h3><p class="muted" style="font-size:14px">${esc(PK.store.status)}. ${PK.store.mode === 'cloud' ? 'Data jsou soukromá, vidíš je jen ty po přihlášení na libovolném zařízení.' : ''} Export ti zkopíruje celou historii jako JSON (hodí se pro přenos do verze 2.1). Import přidá handy ze souboru nebo vloženého textu, duplicity přeskočí.</p>
+    return `<div class="card2"><h3>Tvoje data</h3><p class="muted" style="font-size:14px">${esc(PK.store.status)}. ${PK.store.mode === 'cloud' ? 'Data jsou soukromá, vidíš je jen ty po přihlášení na libovolném zařízení.' : PK.store.mode === 'guest' ? 'Hraješ jako host: nic se neukládá, po obnovení stránky statistiky zmizí. Export ti je ale před odchodem zkopíruje.' : ''} Export ti zkopíruje celou historii jako JSON (hodí se pro přenos do verze 2.1). Import přidá handy ze souboru nebo vloženého textu, duplicity přeskočí.</p>
       <div class="row"><button class="btn ghost" id="st-copy">Exportovat (zkopírovat JSON)</button><label class="btn ghost" style="display:inline-flex;align-items:center">Importovat ze souboru<input type="file" id="st-file" accept=".json,application/json" hidden></label><button class="btn ghost" id="st-paste">Vložit JSON</button><button class="btn danger" id="st-reset">Smazat všechna data</button></div>
       <textarea id="st-json" rows="4" placeholder="Sem vlož exportovaná data a klikni znovu na Vložit JSON" hidden></textarea>
       <p class="muted" id="st-msg" aria-live="polite"></p></div>`;
@@ -588,7 +588,7 @@
   let prefsApplied = false;
   PK.store.on(() => {
     if (!$('v-stats').hidden) renderStats();
-    $('sync-state').textContent = PK.store.mode === 'cloud' ? 'ukládá se k účtu' : 'ukládá se v prohlížeči';
+    $('sync-state').textContent = PK.store.mode === 'cloud' ? 'ukládá se k účtu' : PK.store.mode === 'guest' ? 'host, neukládá se' : 'ukládá se v prohlížeči';
     $('acct').textContent = PK.store.status;
     $('acct').classList.toggle('cloud', PK.store.mode === 'cloud');
     const due = PK.review ? PK.review.dueCount() : 0;
@@ -823,6 +823,7 @@
   // ---------- boot ----------
   renderEq();
   const boot = () => {
+    if (PK.guest) { S = Object.assign({}, DEF); localHadPrefs = true; }
     PK.store.init();
     const hv = location.hash.slice(1);
     if (['stats', 'rules', 'drill', 'review'].includes(hv)) showView(hv);

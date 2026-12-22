@@ -28,6 +28,7 @@
       <button class="btn primary" type="submit" id="au-go">Přihlásit</button>
       <div class="row"><button type="button" class="linkbtn" id="au-magic">Poslat přihlašovací odkaz e-mailem</button><button type="button" class="linkbtn" id="au-forgot">Zapomenuté heslo</button></div>
       <p class="au-msg" id="au-msg" aria-live="polite"></p>
+      <div class="au-guest"><button type="button" class="btn ghost" id="au-guest">Hrát jako host</button><p class="muted">Bez účtu a bez ukládání. Nic se neposílá na server ani neukládá do prohlížeče, statistiky platí jen do zavření nebo obnovení stránky.</p></div>
     </form>`;
     document.body.appendChild(d);
     let mode = 'in';
@@ -61,6 +62,11 @@
       const { error } = await PK.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
       msg(error ? CZ(error) : 'Poslal jsem ti e-mail s odkazem na nastavení nového hesla.', !!error);
     });
+    $('au-guest').addEventListener('click', () => {
+      PK.guest = true;
+      $('btn-logout').textContent = 'Ukončit hosta';
+      signedIn(null);
+    });
     d.setMode = m => {
       mode = m;
       if (m === 'reset') { $('au-lead').textContent = 'Nastav si nové heslo.'; $('au-email').closest('label').hidden = true; d.querySelector('.dtabs').hidden = true; $('au-go').textContent = 'Uložit nové heslo'; $('au-pass').autocomplete = 'new-password'; d.querySelector('.row').hidden = true; }
@@ -68,7 +74,9 @@
     return d;
   }
 
+  let started = false;
   function signedIn(user) {
+    if (started) return; started = true;
     PK.authUser = user;
     const a = $('auth'); if (a) a.hidden = true;
     $('btn-logout').hidden = false;
@@ -78,16 +86,16 @@
   document.addEventListener('DOMContentLoaded', () => {
     const out = document.createElement('button');
     out.className = 'btn ghost'; out.id = 'btn-logout'; out.hidden = true; out.textContent = 'Odhlásit';
-    out.addEventListener('click', async () => { await PK.sb.auth.signOut(); location.reload(); });
+    out.addEventListener('click', async () => { if (PK.guest) return location.reload(); await PK.sb.auth.signOut(); location.reload(); });
     document.querySelector('.topbtns').prepend(out);
     const ov = overlay();
     if (!window.supabase || !cfg.supabaseUrl || /DOPLNIT/.test(cfg.supabaseKey)) { msg('Web ještě není propojený s databází (chybí klíč v js/config.js).', true); return; }
     PK.sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     PK.sb.auth.onAuthStateChange((ev, session) => {
       if (ev === 'PASSWORD_RECOVERY') { ov.hidden = false; ov.setMode('reset'); return; }
-      if (session && session.user && !PK.authUser) signedIn(session.user);
+      if (session && session.user && !PK.authUser && !PK.guest) signedIn(session.user);
       if (ev === 'SIGNED_OUT') location.reload();
     });
-    PK.sb.auth.getSession().then(({ data }) => { if (data.session) signedIn(data.session.user); });
+    PK.sb.auth.getSession().then(({ data }) => { if (data.session && !PK.guest) signedIn(data.session.user); });
   });
 })();

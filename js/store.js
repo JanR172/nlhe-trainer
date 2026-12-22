@@ -12,6 +12,7 @@
     setStatus(s) { this.status = s; this.emit(); },
     cacheKey(k) { return k + ':' + (this.uid || 'anon'); },
     async init() {
+      if (PK.guest) { this.mode = 'guest'; this.setStatus('Host – nic se neukládá'); return; }
       this.sb = PK.sb; const u = PK.authUser;
       if (!this.sb || !u) { this.setStatus('Nepřihlášeno'); return; }
       this.uid = u.id; this.name = u.email || ''; this.mode = 'cloud';
@@ -43,7 +44,8 @@
         this.setStatus('Server teď nedostupný – hraješ offline, uložím později');
       }
     },
-    cache() { lsSet(this.cacheKey(LS_HANDS), this.hands.slice(-4000)); lsSet(this.cacheKey(LS_REV), this.reviews); lsSet(this.cacheKey('nlhe-web-queue'), this.queue); },
+    cache() {
+      if (this.mode === 'guest') return; lsSet(this.cacheKey(LS_HANDS), this.hands.slice(-4000)); lsSet(this.cacheKey(LS_REV), this.reviews); lsSet(this.cacheKey('nlhe-web-queue'), this.queue); },
     async flushQueue() {
       while (this.queue.length) {
         const job = this.queue[0];
@@ -59,15 +61,17 @@
       return Promise.resolve({});
     },
     async push(job) {
+      if (this.mode === 'guest' || !this.sb) return;
       this.queue.push(job); this.cache();
       try { await this.flushQueue(); if (/offline|selhalo/.test(this.status)) this.setStatus(`Přihlášen: ${this.name}`); }
       catch (e) { console.warn(e); this.setStatus('Uložení selhalo – zkusím znovu (data máš v zařízení)'); }
     },
     async add(h) { h.kind = h.kind || 'hand'; this.hands.push(h); this.cache(); this.emit(); await this.push({ op: 'hand', d: h }); },
     async saveReview(r) { this.reviews[r.id] = r; this.cache(); this.emit(); await this.push({ op: 'review', d: r }); },
-    async savePrefs(p) { this.prefs = p; lsSet(LS_PREFS, p); await this.push({ op: 'prefs', d: p }); },
+    async savePrefs(p) { this.prefs = p; if (this.mode === 'guest') return; lsSet(LS_PREFS, p); await this.push({ op: 'prefs', d: p }); },
     async clear() {
       this.hands = []; this.reviews = {}; this.queue = []; this.cache(); this.emit();
+      if (this.mode === 'guest' || !this.sb) return;
       await this.sb.from('hands').delete().eq('user_id', this.uid);
       await this.sb.from('reviews').delete().eq('user_id', this.uid);
     }

@@ -277,3 +277,5 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;color:var(--ink);backgr
 .au-msg{min-height:1.4em;margin:0;font-size:14px;color:#bff0d2}
 .au-msg.bad{color:#ffb4b0}
 .auth .linkbtn{margin-left:0}
+.au-guest{border-top:1px solid rgba(255,255,255,.1);padding-top:12px;display:flex;flex-direction:column;gap:6px}
+.au-guest p{margin:0;font-size:13px}
